@@ -142,7 +142,8 @@ const app = new Hono<AuthenticatedEnv>()
 
                     if (hasPendingToolCalls(event.responseMessage)) return;
 
-                    await db.session.update({
+                    // The session may have been deleted while the reply streamed.
+                    await db.session.updateMany({
                         where: { id, userId },
                         data: {
                             messages: event.messages as unknown as Prisma.InputJsonValue,

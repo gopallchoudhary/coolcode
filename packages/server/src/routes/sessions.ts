@@ -58,6 +58,17 @@ const app = new Hono<AuthenticatedEnv>()
 
 		return c.json(session);
 	})
+	.delete("/:id", async (c) => {
+		const { count } = await db.session.deleteMany({
+			where: { id: c.req.param("id"), userId: c.get("userId") },
+		});
+
+		if (!count) {
+			return c.json({ error: "Session not found" }, 404);
+		}
+
+		return c.body(null, 204);
+	})
 	.post("/", requireCreditsBalance, createSessionValidator, async (c) => {
 		// MOCK: Uncomment to simulate slow session loading
 		// await new Promise((r) => setTimeout(r, 5000))

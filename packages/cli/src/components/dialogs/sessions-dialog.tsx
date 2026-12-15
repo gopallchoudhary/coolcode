@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { TextAttributes } from "@opentui/core";
 import { format } from "date-fns";
-import { useNavigate } from "react-router";
+import { useMatch, useNavigate } from "react-router";
 import { useDialog } from "../../providers/dialog";
 import { useToast } from "../../providers/toast";
 import { apiClient } from "../../lib/api-client";
@@ -19,6 +19,7 @@ export const SessionsDialogContent = () => {
 	const [loading, setLoading] = useState(true);
 	const { close } = useDialog();
 	const navigate = useNavigate();
+	const activeId = useMatch("/sessions/:id")?.params.id;
 	const { show } = useToast();
 
 	useEffect(() => {
@@ -66,6 +67,22 @@ export const SessionsDialogContent = () => {
 		[close, navigate],
 	);
 
+	const handleDelete = async (session: Session) => {
+		const { id } = session;
+		try {
+			const res = await apiClient.sessions[":id"].$delete({ param: { id } });
+			if (!res.ok) throw new Error(await getErrorMessage(res));
+
+			setSessions((current) => current.filter((item) => item.id !== id));
+			if (id === activeId) navigate("/", { replace: true });
+		} catch (error) {
+			show({
+				variant: "error",
+				message: error instanceof Error ? error.message : "Failed to delete session",
+			});
+		}
+	};
+
 	if (loading) {
 		return (
 			<box flexDirection="column">
@@ -77,6 +94,7 @@ export const SessionsDialogContent = () => {
 	return (
 		<DialogSearchList
 			items={sessions}
+			onDelete={handleDelete}
 			onSelect={handleSelect}
 			filterFn={(s, query) =>
 				s.title.toLowerCase().includes(query.toLowerCase())
