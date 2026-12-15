@@ -208,7 +208,15 @@ export function DialogSearchList<T>({
 				</scrollbox>
 			)}
 			{(rename || onDelete) && (
-				<box flexDirection="row" gap={1} justifyContent="flex-end">
+				<box
+					flexDirection="row"
+					gap={1}
+					justifyContent="flex-end"
+					backgroundColor={colors.surface}
+					marginX={-4}
+					paddingX={4}
+					marginBottom={-1}
+				>
 					{editing ? (
 						<>
 							<text>save</text>
