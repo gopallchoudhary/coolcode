@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
 	TextAttributes,
 	type InputRenderable,
@@ -14,6 +14,10 @@ type DialogSearchListProps<T> = {
 	items: T[];
 	onSelect: (item: T) => void;
 	onDelete?: (item: T) => Promise<void>;
+	rename?: {
+		getTitle: (item: T) => string;
+		save: (item: T, title: string) => Promise<boolean>;
+	};
 	onHighlight?: (item: T) => void;
 	filterFn: (item: T, query: string) => boolean;
 	renderItem: (item: T, isSelected: boolean) => ReactNode;
@@ -26,6 +30,7 @@ export function DialogSearchList<T>({
 	items,
 	onSelect,
 	onDelete,
+	rename,
 	onHighlight,
 	filterFn,
 	renderItem,
@@ -36,11 +41,25 @@ export function DialogSearchList<T>({
 	const [index, setSelectedIndex] = useState(0);
 	const [confirmKey, setConfirmKey] = useState<string | null>(null);
 	const deleting = useRef(false);
+	const [editing, setEditing] = useState(false);
+	const renameRef = useRef<InputRenderable>(null);
+	const saving = useRef(false);
 	const [searchValue, setSearchValue] = useState("");
 	const inputRef = useRef<InputRenderable>(null);
 	const scrollRef = useRef<ScrollBoxRenderable>(null);
-	const { isTopLayer } = useKeyboardLayer();
+	const { isTopLayer, push, pop } = useKeyboardLayer();
 	const { colors } = useTheme();
+
+	useEffect(() => {
+		if (!editing) return;
+		push("rename", () => {
+			if (!saving.current) setEditing(false);
+			return true;
+		});
+		const input = renameRef.current;
+		if (input) input.setSelection(0, input.value.length);
+		return () => pop("rename");
+	}, [editing, push, pop]);
 
 	const handleContentChange = useCallback(() => {
 		const text = inputRef.current?.value ?? "";
@@ -63,17 +82,48 @@ export function DialogSearchList<T>({
 
 	const highlight = (i: number) => {
 		const item = filtered[i];
-		if (!item) return;
+		if (!item || editing) return;
 		if (i !== selectedIndex) setConfirmKey(null);
 		setSelectedIndex(i);
 		onHighlight?.(item);
 	};
 
 	useKeyboard((key) => {
+		const item = filtered[selectedIndex];
+		if (editing && rename && item) {
+			if (saving.current) {
+				key.preventDefault();
+				return;
+			}
+			if (key.name === "escape") {
+				key.preventDefault();
+				setEditing(false);
+			} else if (key.name === "return" || key.name === "enter") {
+				key.preventDefault();
+				const title = renameRef.current?.value.trim();
+				if (!title) return;
+				if (title === rename.getTitle(item)) {
+					setEditing(false);
+					return;
+				}
+				saving.current = true;
+				void rename.save(item, title).then((saved) => {
+					saving.current = false;
+					if (saved) setEditing(false);
+				});
+			} else if (key.ctrl && (key.name === "d" || key.name === "r")) {
+				key.preventDefault();
+			}
+			return;
+		}
 		if (!isTopLayer("dialog")) return;
 
-		const item = filtered[selectedIndex];
-		if (onDelete && key.ctrl && key.name === "d" && !key.shift && !key.meta) {
+		if (rename && key.ctrl && key.name === "r" && !key.shift && !key.meta) {
+			key.preventDefault();
+			if (!item || deleting.current || key.repeated || key.eventType !== "press") return;
+			setConfirmKey(null);
+			setEditing(true);
+		} else if (onDelete && key.ctrl && key.name === "d" && !key.shift && !key.meta) {
 			key.preventDefault();
 			if (!item || deleting.current || key.repeated || key.eventType !== "press") return;
 
@@ -110,9 +160,11 @@ export function DialogSearchList<T>({
 			<input
 				ref={inputRef}
 				placeholder={placeholder}
-				focused
+				focused={!editing}
+				visible={!editing}
 				onContentChange={handleContentChange}
 			/>
+			{editing && <text>Rename session</text>}
 			{filtered.length === 0 ? (
 				<text attributes={TextAttributes.DIM}>{emptyText}</text>
 			) : (
@@ -131,10 +183,21 @@ export function DialogSearchList<T>({
 								}
 								onMouseMove={() => highlight(i)}
 								onMouseDown={() => {
-									if (!deleting.current) onSelect(item);
+									if (!editing && !deleting.current) onSelect(item);
 								}}
 							>
-								{confirming ? (
+								{editing && isSelected && rename ? (
+									<input
+										ref={renameRef}
+										focused
+										width="100%"
+										value={rename.getTitle(item)}
+										placeholder="Enter a session title"
+										maxLength={100}
+										focusedBackgroundColor={colors.selection}
+										focusedTextColor="black"
+									/>
+								) : confirming ? (
 									<text selectable={false} fg="black">
 										Click Control + d again to delete.
 									</text>
@@ -144,10 +207,21 @@ export function DialogSearchList<T>({
 					})}
 				</scrollbox>
 			)}
-			{onDelete && (
+			{(rename || onDelete) && (
 				<box flexDirection="row" gap={1} justifyContent="flex-end">
-					<text>delete</text>
-					<text attributes={TextAttributes.DIM}>ctrl+d</text>
+					{editing ? (
+						<>
+							<text>save</text>
+							<text attributes={TextAttributes.DIM}>enter</text>
+							<text>cancel</text>
+							<text attributes={TextAttributes.DIM}>esc</text>
+						</>
+					) : (
+						<>
+							{rename && <text>rename <span attributes={TextAttributes.DIM}>ctrl+r</span></text>}
+							{onDelete && <text>delete <span attributes={TextAttributes.DIM}>ctrl+d</span></text>}
+						</>
+					)}
 				</box>
 			)}
 		</box>

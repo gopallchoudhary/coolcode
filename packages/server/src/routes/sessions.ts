@@ -19,6 +19,16 @@ const createSessionValidator = zValidator(
 		}
 	});
 
+const renameSessionValidator = zValidator(
+	"json",
+	z.object({ title: z.string().trim().min(1).max(100).regex(/^[^\r\n]+$/) }),
+	(result, c) => {
+		if (!result.success) {
+			return c.json({ error: "Enter a single-line title of 1–100 characters" }, 400);
+		}
+	},
+);
+
 const app = new Hono<AuthenticatedEnv>()
 	.get("/", async (c) => {
 		const userId = c.get("userId");
@@ -57,6 +67,15 @@ const app = new Hono<AuthenticatedEnv>()
 		}
 
 		return c.json(session);
+	})
+	.patch("/:id", renameSessionValidator, async (c) => {
+		const { title } = c.req.valid("json");
+		const { count } = await db.session.updateMany({
+			where: { id: c.req.param("id"), userId: c.get("userId") },
+			data: { title },
+		});
+		if (!count) return c.json({ error: "Session not found" }, 404);
+		return c.json({ title });
 	})
 	.delete("/:id", async (c) => {
 		const { count } = await db.session.deleteMany({

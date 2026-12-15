@@ -67,6 +67,27 @@ export const SessionsDialogContent = () => {
 		[close, navigate],
 	);
 
+	const handleRename = async ({ id }: Session, title: string) => {
+		try {
+			const res = await apiClient.sessions[":id"].$patch({
+				param: { id },
+				json: { title },
+			});
+			if (!res.ok) throw new Error(await getErrorMessage(res));
+			const updated = await res.json();
+			setSessions((current) =>
+				current.map((item) => item.id === id ? { ...item, title: updated.title } : item),
+			);
+			return true;
+		} catch (error) {
+			show({
+				variant: "error",
+				message: error instanceof Error ? error.message : "Failed to rename session",
+			});
+			return false;
+		}
+	};
+
 	const handleDelete = async (session: Session) => {
 		const { id } = session;
 		try {
@@ -94,6 +115,7 @@ export const SessionsDialogContent = () => {
 	return (
 		<DialogSearchList
 			items={sessions}
+			rename={{ getTitle: (s) => s.title, save: handleRename }}
 			onDelete={handleDelete}
 			onSelect={handleSelect}
 			filterFn={(s, query) =>
