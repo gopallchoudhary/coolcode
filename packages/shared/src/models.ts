@@ -69,6 +69,14 @@ export const SUPPORTED_CHAT_MODELS = [
 		},
 	},
 	{
+		id: "deepseek/deepseek-v4.1-flash-1214",
+		provider: "openai",
+		pricing: {
+			inputUsdPerMillionTokens: 0.15,
+			outputUsdPerMillionTokens: 0.60,
+		},
+	},
+	{
 		id: "gpt-4o-mini",
 		provider: "openai",
 		pricing: {
