@@ -41,5 +41,4 @@ Note: `packages/server/src/lib/auth.ts` throws at import time if Clerk keys are 
 ## Repo conventions
 
 - Commits use conventional prefixes (`feat:`, `fix:`, `chore:`); work lands via PRs.
-- `.agents/rules/graphify.md` (always-on): for architecture questions query `graphify-out/` (`graphify query "..."`), and run `graphify update .` after modifying code files.
 - `DESIGN.md` is a design-token spec for the marketing site (used with the frontend-design skill), not app code.
